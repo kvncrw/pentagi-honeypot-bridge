@@ -1,12 +1,37 @@
-# Pentagi Honeypot Bridge
+# PentAGI Honeypot Bridge
 
-Tiny FTP honeypot plus a Pentagi watcher.
+Tiny FTP honeypot plus a [PentAGI](https://github.com/vxcontrol/pentagi) watcher.
+
+This repo is the companion code for
+[Turning Honeypot Noise into PentAGI Investigations](https://blog.crawley.systems/posts/honeypot-pentagi-bridge).
+The blog post walks through the homelab setup, including the local vLLM model
+path and the benchmarking work that led to running routine investigations on a
+single RTX 5090.
+
+## Why?
+
+Most honeypots stop at "an IP touched the trap." That is useful, but it still
+leaves the triage work on you: who owns the source, what services are exposed,
+whether the address already has abuse reputation, and whether it looks like
+commodity scanning or something worth blocking more aggressively.
+
+This project turns that cheap edge signal into bounded agent work. The honeypot
+emits a small JSON feed, the watcher handles dedupe and backpressure, and
+PentAGI owns the defensive investigation. The goal is not to expose PentAGI to
+the internet or run unbounded scans. The goal is to give PentAGI a controlled
+queue of new honeypot hits and an obvious set of brakes.
+
+Useful references:
+
+- Blog walkthrough: https://blog.crawley.systems/posts/honeypot-pentagi-bridge
+- PentAGI upstream: https://github.com/vxcontrol/pentagi
+- PentAGI site: https://pentagi.com
 
 The pattern is:
 
 1. `honeypotd.py` listens on FTP and records public source IPs.
 2. The same daemon exposes `GET /blocked.json` on a local HTTP port.
-3. `pentagi_watcher.py` polls that JSON feed and creates bounded Pentagi flows for new IPs.
+3. `pentagi_watcher.py` polls that JSON feed and creates bounded PentAGI flows for new IPs.
 
 The code is Python standard library only.
 
@@ -34,7 +59,7 @@ printf 'USER admin\r\nPASS admin\r\nQUIT\r\n' | nc 127.0.0.1 2121
 curl http://127.0.0.1:9001/blocked.json
 ```
 
-## Pentagi Watcher Config
+## PentAGI Watcher Config
 
 Create `/etc/pentagi-honeypot/watcher.env`:
 
@@ -50,7 +75,7 @@ STALE_FLOW_MINUTES=30
 POLL_INTERVAL=120
 ```
 
-`PENTAGI_MODEL_PROVIDER=custom` is the important bit when Pentagi's custom provider is routed to an in-cluster OpenAI-compatible endpoint such as vLLM.
+`PENTAGI_MODEL_PROVIDER=custom` is the important bit when PentAGI's custom provider is routed to an in-cluster OpenAI-compatible endpoint such as vLLM.
 
 ## systemd
 
@@ -72,8 +97,8 @@ The `runit/` directory contains `run` script templates for Void Linux hosts.
 - Private, loopback, and link-local IPs are ignored by default. Set `HONEYPOT_RECORD_PRIVATE_IPS=true` for lab testing.
 - Password values are never stored. Usernames are stored with a 128-character cap.
 - The watcher deduplicates by IP and will not create flows for entries older than `MAX_AGE_DAYS`.
-- `MAX_ACTIVE_FLOWS` is enforced before creating new Pentagi flows.
-- Stale non-terminal Pentagi flows can be finished automatically after `STALE_FLOW_MINUTES`.
+- `MAX_ACTIVE_FLOWS` is enforced before creating new PentAGI flows.
+- Stale non-terminal PentAGI flows can be finished automatically after `STALE_FLOW_MINUTES`.
 
 ## Tests
 
