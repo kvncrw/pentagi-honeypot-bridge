@@ -23,15 +23,48 @@ from typing import Any
 
 
 LOG = logging.getLogger("honeypotd")
+DEFAULT_IGNORE_CIDRS = ",".join(
+    [
+        "127.0.0.0/8",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "169.254.0.0/16",
+        "::1/128",
+        "fc00::/7",
+        "fe80::/10",
+    ]
+)
+Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def default_ignore_cidrs() -> str:
+    if "HONEYPOT_IGNORE_CIDRS" in os.environ:
+        return os.getenv("HONEYPOT_IGNORE_CIDRS", "")
+    return DEFAULT_IGNORE_CIDRS
+
+
+def parse_ignore_cidrs(raw: str) -> list[Network]:
+    networks: list[Network] = []
+    for value in raw.split(","):
+        value = value.strip()
+        if not value:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(value, strict=False))
+        except ValueError:
+            LOG.warning("ignoring invalid HONEYPOT_IGNORE_CIDRS entry: %s", value)
+    return networks
+
+
 class BlockStore:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, ignore_cidrs: list[Network] | None = None) -> None:
         self.path = path
+        self.ignore_cidrs = ignore_cidrs or []
         self.lock = threading.Lock()
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -60,9 +93,8 @@ class BlockStore:
             parsed = ipaddress.ip_address(ip)
         except ValueError:
             return
-        if parsed.is_private or parsed.is_loopback or parsed.is_link_local:
-            if os.getenv("HONEYPOT_RECORD_PRIVATE_IPS", "false").lower() != "true":
-                return
+        if any(parsed in network for network in self.ignore_cidrs):
+            return
 
         with self.lock:
             entries = self.load()
@@ -167,7 +199,7 @@ class ReusableTCPServer(socketserver.ThreadingTCPServer):
 
 
 def serve(args: argparse.Namespace) -> None:
-    store = BlockStore(Path(args.state_file))
+    store = BlockStore(Path(args.state_file), parse_ignore_cidrs(args.ignore_cidrs))
     HoneypotFTPHandler.store = store
     HoneypotFTPHandler.banner = args.banner
     BlockedAPIHandler.store = store
@@ -184,6 +216,7 @@ def serve(args: argparse.Namespace) -> None:
 
     LOG.info("ftp honeypot listening on %s:%s", args.ftp_host, args.ftp_port)
     LOG.info("blocked api listening on %s:%s/blocked.json", args.api_host, args.api_port)
+    LOG.info("ignored source CIDRs: %s", args.ignore_cidrs or "(none)")
     try:
         threading.Event().wait()
     except KeyboardInterrupt:
@@ -200,6 +233,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--api-port", type=int, default=int(os.getenv("HONEYPOT_API_PORT", "9001")))
     parser.add_argument("--state-file", default=os.getenv("HONEYPOT_STATE_FILE", "./honeypot-blocked.json"))
     parser.add_argument("--banner", default=os.getenv("HONEYPOT_FTP_BANNER", "220 FTP server ready"))
+    parser.add_argument(
+        "--ignore-cidrs",
+        default=default_ignore_cidrs(),
+        help="Comma-separated source CIDRs to ignore; set empty to record every source.",
+    )
     parser.add_argument("--log-level", default=os.getenv("LOG_LEVEL", "INFO"))
     return parser.parse_args()
 

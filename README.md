@@ -44,11 +44,14 @@ sudo cp honeypotd.py pentagi_watcher.py /opt/pentagi-honeypot-bridge/
 sudo chown -R honeypot:honeypot /var/lib/pentagi-honeypot
 ```
 
-For a non-root smoke test, run FTP on `2121`:
+For a non-root smoke test, run FTP on `2121`. The daemon ignores loopback,
+RFC1918, link-local, and unique-local IPv6 ranges by default, so clear the
+ignore list for this local test:
 
 ```bash
 HONEYPOT_FTP_PORT=2121 \
 HONEYPOT_STATE_FILE=/tmp/honeypot-blocked.json \
+HONEYPOT_IGNORE_CIDRS= \
 python3 honeypotd.py
 ```
 
@@ -94,7 +97,7 @@ The `runit/` directory contains `run` script templates for Void Linux hosts.
 
 ## Safety Defaults
 
-- Private, loopback, and link-local IPs are ignored by default. Set `HONEYPOT_RECORD_PRIVATE_IPS=true` for lab testing.
+- `HONEYPOT_IGNORE_CIDRS` defaults to loopback, RFC1918, link-local, and unique-local IPv6 ranges. Set it to an empty value only for local lab testing.
 - Password values are never stored. Usernames are stored with a 128-character cap.
 - The watcher deduplicates by IP and will not create flows for entries older than `MAX_AGE_DAYS`.
 - `MAX_ACTIVE_FLOWS` is enforced before creating new PentAGI flows.
