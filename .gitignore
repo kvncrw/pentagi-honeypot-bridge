@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+*.log
+*.json.tmp
+honeypot-blocked.json
+pentagi-watcher-state.json
+.env

@@ -1,0 +1,25 @@
+[Unit]
+Description=FTP honeypot and blocked IP API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=honeypot
+Group=honeypot
+WorkingDirectory=/opt/pentagi-honeypot-bridge
+Environment=HONEYPOT_FTP_PORT=21
+Environment=HONEYPOT_API_HOST=127.0.0.1
+Environment=HONEYPOT_API_PORT=9001
+Environment=HONEYPOT_STATE_FILE=/var/lib/pentagi-honeypot/blocked.json
+ExecStart=/usr/bin/python3 /opt/pentagi-honeypot-bridge/honeypotd.py
+Restart=always
+RestartSec=5
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pentagi-honeypot
+
+[Install]
+WantedBy=multi-user.target

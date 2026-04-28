@@ -1,0 +1,5 @@
+[project]
+name = "pentagi-honeypot-bridge"
+version = "0.1.0"
+description = "FTP honeypot plus Pentagi flow watcher"
+requires-python = ">=3.11"

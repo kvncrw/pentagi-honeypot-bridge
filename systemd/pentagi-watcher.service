@@ -1,0 +1,21 @@
+[Unit]
+Description=Create Pentagi recon flows from honeypot IPs
+After=network-online.target honeypotd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=honeypot
+Group=honeypot
+WorkingDirectory=/opt/pentagi-honeypot-bridge
+EnvironmentFile=/etc/pentagi-honeypot/watcher.env
+ExecStart=/usr/bin/python3 /opt/pentagi-honeypot-bridge/pentagi_watcher.py
+Restart=always
+RestartSec=15
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pentagi-honeypot
+
+[Install]
+WantedBy=multi-user.target

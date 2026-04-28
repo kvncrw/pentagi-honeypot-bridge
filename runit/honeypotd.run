@@ -1,0 +1,9 @@
+#!/bin/sh
+exec 2>&1
+cd /opt/pentagi-honeypot-bridge
+exec chpst -u honeypot:honeypot env \
+  HONEYPOT_FTP_PORT="${HONEYPOT_FTP_PORT:-21}" \
+  HONEYPOT_API_HOST="${HONEYPOT_API_HOST:-127.0.0.1}" \
+  HONEYPOT_API_PORT="${HONEYPOT_API_PORT:-9001}" \
+  HONEYPOT_STATE_FILE="${HONEYPOT_STATE_FILE:-/var/lib/pentagi-honeypot/blocked.json}" \
+  /usr/bin/python3 /opt/pentagi-honeypot-bridge/honeypotd.py

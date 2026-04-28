@@ -1,0 +1,7 @@
+#!/bin/sh
+exec 2>&1
+cd /opt/pentagi-honeypot-bridge
+set -a
+. /etc/pentagi-honeypot/watcher.env
+set +a
+exec chpst -u honeypot:honeypot /usr/bin/python3 /opt/pentagi-honeypot-bridge/pentagi_watcher.py
